@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NAKA-Pass — Sistem Antrian Digital</title>
+    <title>GITHUB PAGES - index.html (NAKA-Pass)</title>
     <style>
         * {
             box-sizing: border-box;
@@ -100,6 +100,7 @@
 
             let btDevice = null;
             let btCharacteristic = null;
+            let nakaAppSource = null;
 
             const BLE_PRINTER_SERVICES = [
                 '000018f0-0000-1000-8000-00805f9b34fb',
@@ -111,13 +112,18 @@
             ];
 
             function sendStatusToIframe(connected, deviceName, message) {
-                if (!frame || !frame.contentWindow) return;
-                frame.contentWindow.postMessage({
+                const payload = {
                     type: 'NAKA_BT_STATUS',
                     connected: !!connected,
                     deviceName: deviceName || (connected ? 'Printer Bluetooth' : 'Belum Terhubung Bluetooth'),
                     message: message || ''
-                }, '*');
+                };
+                if (nakaAppSource) {
+                    try { nakaAppSource.postMessage(payload, '*'); } catch (e) {}
+                }
+                if (frame && frame.contentWindow) {
+                    try { frame.contentWindow.postMessage(payload, '*'); } catch (e) {}
+                }
             }
 
             frame.addEventListener('load', function () {
@@ -251,7 +257,12 @@
 
             window.addEventListener('message', function (ev) {
                 if (!ev || !ev.data || typeof ev.data !== 'object') return;
-                if (ev.data.type === 'NAKA_BT_SCAN') {
+                if (String(ev.data.type || '').startsWith('NAKA_BT_') && ev.source) {
+                    nakaAppSource = ev.source;
+                }
+                if (ev.data.type === 'NAKA_BT_HELLO') {
+                    sendStatusToIframe(!!btCharacteristic, btDevice ? btDevice.name : 'Bridge GitHub Siap', '');
+                } else if (ev.data.type === 'NAKA_BT_SCAN') {
                     connectBluetoothPrinter();
                 } else if (ev.data.type === 'NAKA_BT_PRINT') {
                     printViaBluetooth(ev.data);
